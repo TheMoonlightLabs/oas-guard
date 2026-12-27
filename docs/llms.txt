@@ -1,0 +1,21 @@
+# oas-guard
+
+> Zero-dependency 50ms OpenAPI 3.x and MCP JSON-Schema breaking-change detector (npm library, CLI, SARIF 2.1.0 CI gate, Cloudflare Worker, and interactive browser playground).
+
+## Live Links
+- Interactive Playground: https://themoonlightlabs.github.io/oas-guard/
+- Source Repository: https://github.com/TheMoonlightLabs/oas-guard
+- Paid x402 API Route: POST https://an-vex-x402-gateway.moonlightlabs.workers.dev/v1/oas-guard/diff ($0.002 USDC on Base)
+
+## Key Capabilities
+- Detects breaking OpenAPI 3.x & MCP JSON-Schema changes (required params added, type mutations, enum narrowing, removed endpoints) in <50ms.
+- Zero runtime dependencies (Node.js 22+ ESM).
+- Hardened against circular `allOf` / non-cyclic DAG DoS (2,000-node visit budget) and malformed `$ref` `URIError`.
+- Outputs terminal text, JSON, Markdown PR summaries, and SARIF 2.1.0 for GitHub Code Scanning.
+
+## Quickstart
+```bash
+git clone https://github.com/TheMoonlightLabs/oas-guard.git
+cd oas-guard
+node bin/oas-guard.mjs diff old.json new.json --format sarif
+```
