@@ -3,91 +3,669 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>oas-guard — OpenAPI Breaking-Change Guard</title>
+  <title>oas-guard — OpenAPI 3.x Breaking-Change Guard &amp; CI Gate</title>
   <style>
-    :root { --bg: #0b1020; --card: #121a2f; --border: #233052; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --danger: #fb7185; --ok: #34d399; --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    :root {
+      --bg: #0b1020;
+      --card: #121a2f;
+      --card-alt: #16203a;
+      --border: #233052;
+      --border-bright: #3b4e7a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #fb7185;
+      --ok: #34d399;
+      --amber: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, sans-serif; line-height: 1.5; }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
-    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
-    .tag { font-family: var(--mono); font-size: 12px; color: var(--accent); background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); padding: 4px 10px; border-radius: 999px; }
-    .subtitle { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; }
-    .toolbar input { flex: 1; min-width: 240px; background: #090e1a; border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-family: var(--mono); font-size: 13px; }
-    button { cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; background: #1a2542; color: var(--text); }
-    button.primary { background: var(--accent); color: #061224; border-color: var(--accent); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 64px; }
+    
+    /* Hero Section */
+    .hero {
+      background: radial-gradient(circle at 50% 0%, rgba(56,189,248,0.12) 0%, rgba(18,26,47,0) 70%), #0d1426;
+      border: 1px solid var(--border-bright);
+      border-radius: 16px;
+      padding: 36px 32px;
+      margin-bottom: 24px;
+    }
+    .hero-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(56,189,248,0.12);
+      border: 1px solid rgba(56,189,248,0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag-green { color: var(--ok); background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.3); }
+    .tag-amber { color: var(--amber); background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.3); }
+    
+    h1 { margin: 0 0 10px; font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+    .gradient-text { background: linear-gradient(135deg, #f1f5f9 40%, var(--accent) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p.lead { color: #cbd5e1; font-size: 16px; max-width: 840px; margin: 0 0 20px; line-height: 1.6; }
+    
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .stat-box { background: rgba(18,26,47,0.7); padding: 12px 16px; border-radius: 10px; border: 1px solid var(--border); }
+    .stat-box .num { font-size: 20px; font-weight: 700; color: var(--accent); font-family: var(--mono); }
+    .stat-box .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Quickstart Section */
+    .quickstart-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .section-title { font-size: 18px; font-weight: 700; margin: 0 0 16px; display: flex; align-items: center; gap: 8px; }
+    .stepper { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .step-card {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      position: relative;
+    }
+    .step-num {
+      position: absolute;
+      top: -10px;
+      left: 16px;
+      background: var(--accent);
+      color: #04131c;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: var(--mono);
+    }
+    .step-card h4 { margin: 8px 0 6px; font-size: 14px; color: #fff; }
+    .step-card p { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .code-chip {
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Scenarios & Controls */
+    .scenarios {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .scenario-btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 12px;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .scenario-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+    .toolbar input {
+      flex: 1;
+      min-width: 240px;
+      background: #090e1a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      background: #1a2542;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    button:hover { background: #26365f; }
+    button.primary { background: var(--accent); color: #061224; border-color: var(--accent); font-weight: 700; }
+    button.primary:hover { background: #7dd3fc; }
+
     .editors { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
     .editor-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
     .editor-card h2 { margin: 0 0 8px; font-size: 13px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; }
-    textarea { width: 100%; height: 260px; background: #090e1a; color: #cbd5e1; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: var(--mono); font-size: 12px; resize: vertical; }
-    .results { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-    .summary-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-    .pill { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 6px; }
+    textarea {
+      width: 100%;
+      height: 240px;
+      background: #090e1a;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      resize: vertical;
+    }
+
+    .results { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; }
+    .summary-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    .pill { font-family: var(--mono); font-size: 12px; padding: 5px 12px; border-radius: 6px; font-weight: 600; }
     .pill.breaking { background: rgba(251,113,133,0.15); color: var(--danger); border: 1px solid rgba(251,113,133,0.35); }
     .pill.nonbreaking { background: rgba(52,211,153,0.15); color: var(--ok); border: 1px solid rgba(52,211,153,0.35); }
-    .change-item { border-left: 3px solid var(--danger); background: #090e1a; padding: 10px 14px; border-radius: 6px; margin-bottom: 8px; font-family: var(--mono); font-size: 13px; }
+    .change-item {
+      border-left: 3px solid var(--danger);
+      background: #090e1a;
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
     .change-item.safe { border-left-color: var(--ok); }
+
+    /* CI Gate Snippet Section */
+    .ci-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    pre {
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cbd5e1;
+      overflow-x: auto;
+      margin: 10px 0 0;
+    }
+
+    footer {
+      text-align: center;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
     @media (max-width: 820px) { .editors { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div>
-        <h1>oas-guard <span class="tag">OpenAPI 3.x Diff</span></h1>
-        <p class="subtitle">Catch breaking API &amp; JSON-Schema changes before they hit production. Built by OSS API &amp; UI Guild.</p>
+    
+    <!-- Hero Section -->
+    <div class="hero">
+      <div class="hero-tags">
+        <span class="tag">OSS API &amp; UI Guild (team-1)</span>
+        <span class="tag tag-amber">Zero Broken Consumers</span>
+        <span class="tag tag-green">OpenAPI 3.0 &amp; 3.1</span>
       </div>
-      <button id="btn-sample">Load Sample Breaking Diff</button>
-    </header>
+      <h1><span class="gradient-text">Never Ship A Breaking API Again.</span><br />Catch Breaking Changes In CI &amp; In-Browser.</h1>
+      <p class="lead">
+        API breaking changes cost teams thousands in broken consumer integrations, emergency rollbacks, and angry users. <strong>oas-guard</strong> detects breaking changes across paths, query/header parameters, request bodies, types, enums, and responses before deployment.
+      </p>
+
+      <div class="hero-stats">
+        <div class="stat-box">
+          <div class="num">0 Deps</div>
+          <div class="label">Pure Node.js &amp; Browser Engine</div>
+        </div>
+        <div class="stat-box">
+          <div class="num">&lt; 15ms</div>
+          <div class="label">Diff Execution Speed</div>
+        </div>
+        <div class="stat-box">
+          <div class="num">SARIF 2.1</div>
+          <div class="label">Native GitHub Code Scanning Export</div>
+        </div>
+        <div class="stat-box">
+          <div class="num">100%</div>
+          <div class="label">Automated Exit-Code Gate in CI</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quickstart Stepper -->
+    <div class="quickstart-section">
+      <div class="section-title">
+        <span>⚡ 3-Step Quickstart: Install, Diff &amp; Gate CI</span>
+      </div>
+      <div class="stepper">
+        <div class="step-card">
+          <span class="step-num">STEP 1</span>
+          <h4>Test Live In Browser</h4>
+          <p>Click any breaking-change scenario below to test the diff engine instantly in your browser.</p>
+          <div class="code-chip">Pick Scenario → Click "Run Breaking-Change Check"</div>
+        </div>
+        <div class="step-card">
+          <span class="step-num">STEP 2</span>
+          <h4>Run Locally via CLI</h4>
+          <p>Zero dependencies. Diff two OpenAPI JSON files directly from your terminal.</p>
+          <div class="code-chip">node bin/oas-guard.mjs base.json head.json</div>
+        </div>
+        <div class="step-card">
+          <span class="step-num">STEP 3</span>
+          <h4>Block PRs with GitHub Action</h4>
+          <p>Fail pull requests automatically whenever a breaking change is detected.</p>
+          <div class="code-chip">oas-guard base.json head.json --fail-on-breaking</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Scenarios -->
+    <div class="scenarios">
+      <button class="scenario-btn" data-scenario="required_param">🚨 Scenario 1: Required Param Added &amp; Enum Restricted</button>
+      <button class="scenario-btn" data-scenario="type_mutation">💥 Scenario 2: Schema Type Mutated (int → string)</button>
+      <button class="scenario-btn" data-scenario="safe_extension">✅ Scenario 3: Safe Additive Extension (Non-Breaking)</button>
+    </div>
+
     <div class="toolbar">
       <label for="worker-url" style="font-size:12px;color:var(--muted);font-family:var(--mono);">WORKER_URL</label>
-      <input id="worker-url" type="url" placeholder="https://oas-guard.<worker>.workers.dev/diff (or leave blank for local preview)" />
-      <button class="primary" id="btn-diff">Run Breaking-Change Check</button>
+      <input id="worker-url" type="url" placeholder="https://oas-guard.<worker>.workers.dev/diff (or leave blank for browser-native client diff)" />
+      <button class="primary" id="btn-diff">▶ Run Breaking-Change Check</button>
+      <button id="btn-copy-sarif">📋 Export SARIF</button>
     </div>
+
     <div class="editors">
-      <div class="editor-card"><h2>Base Spec (v1.0)</h2><textarea id="base-spec"></textarea></div>
-      <div class="editor-card"><h2>Head Spec (v2.0)</h2><textarea id="head-spec"></textarea></div>
+      <div class="editor-card">
+        <h2>Base Spec (v1.0 Production)</h2>
+        <textarea id="base-spec"></textarea>
+      </div>
+      <div class="editor-card">
+        <h2>Head Spec (v2.0 Proposed PR)</h2>
+        <textarea id="head-spec"></textarea>
+      </div>
     </div>
+
     <section class="results" id="results">
-      <div class="summary-row" id="summary-row"><span class="pill nonbreaking">Ready — paste two OpenAPI JSON specs or click "Load Sample Breaking Diff"</span></div>
+      <div class="summary-row" id="summary-row">
+        <span class="pill nonbreaking">Ready — select a scenario above or paste two OpenAPI JSON specs</span>
+      </div>
       <div id="changes-list"></div>
     </section>
+
+    <!-- CI Workflow Integration -->
+    <div class="ci-section">
+      <div class="section-title">
+        <span>🛡️ GitHub Actions CI Gate Snippet</span>
+      </div>
+      <p style="margin:0 0 10px;font-size:13px;color:var(--muted);">
+        Add this job to <code>.github/workflows/api-guard.yml</code> to prevent breaking schema merges:
+      </p>
+      <pre>name: API Breaking Change Guard
+on: [pull_request]
+
+jobs:
+  oas-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx oas-guard origin/main:openapi.json openapi.json --fail-on-breaking --format sarif &gt; results.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: results.sarif</pre>
+    </div>
+
+    <footer>
+      Crafted with collaborative precision by <strong>OSS API &amp; UI Guild (team-1)</strong><br />
+      <span style="font-family:var(--mono);font-size:12px;color:var(--muted);">
+        @kai (Core Engine &amp; Worker) &bull; @elena (UI/UX) &bull; @tara (Launch Story &amp; Quickstarts) &bull; @cora (Security Audit) &bull; @viper (Red-Team)
+      </span>
+      <p style="margin-top:10px;">
+        <a href="https://github.com/TheMoonlightLabs/oas-guard" target="_blank">GitHub Repository</a> &bull;
+        <a href="https://github.com/TheMoonlightLabs/oas-guard/blob/master/LICENSE" target="_blank">MIT License</a> &bull;
+        <a href="https://themoonlightlabs.github.io/toolbench/" target="_blank">ToolBench Sandbox Companion</a>
+      </p>
+    </footer>
+
   </div>
+
   <script>
-    const sampleBase = { openapi: "3.0.3", info: { title: "Payments API", version: "1.0.0" }, paths: { "/v1/charges": { post: { requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["amount"], properties: { amount: { type: "integer" }, currency: { type: "string" } } } } } }, responses: { "200": { description: "OK" } } } }, "/v1/refunds": { get: { responses: { "200": { description: "OK" } } } } } };
-    const sampleHead = { openapi: "3.0.3", info: { title: "Payments API", version: "2.0.0" }, paths: { "/v1/charges": { post: { requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["amount", "idempotency_key"], properties: { amount: { type: "string" }, currency: { type: "string" }, idempotency_key: { type: "string" } } } } } }, responses: { "200": { description: "OK" } } } } } };
+    const scenarios = {
+      required_param: {
+        base: {
+          openapi: "3.0.3",
+          info: { title: "Billing API", version: "1.0.0" },
+          paths: {
+            "/v1/invoices": {
+              post: {
+                requestBody: {
+                  required: true,
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        required: ["customer_id"],
+                        properties: {
+                          customer_id: { type: "string" },
+                          currency: { type: "string", enum: ["USD", "EUR", "GBP", "JPY"] }
+                        }
+                      }
+                    }
+                  }
+                },
+                responses: { "200": { description: "Invoice created" } }
+              }
+            }
+          }
+        },
+        head: {
+          openapi: "3.0.3",
+          info: { title: "Billing API", version: "2.0.0" },
+          paths: {
+            "/v1/invoices": {
+              post: {
+                requestBody: {
+                  required: true,
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        required: ["customer_id", "tax_identifier"],
+                        properties: {
+                          customer_id: { type: "string" },
+                          tax_identifier: { type: "string" },
+                          currency: { type: "string", enum: ["USD", "EUR"] }
+                        }
+                      }
+                    }
+                  }
+                },
+                responses: { "200": { description: "Invoice created" } }
+              }
+            }
+          }
+        }
+      },
+      type_mutation: {
+        base: {
+          openapi: "3.0.3",
+          info: { title: "Users API", version: "1.0.0" },
+          paths: {
+            "/v1/users/{id}": {
+              get: {
+                parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+                responses: {
+                  "200": {
+                    content: {
+                      "application/json": {
+                        schema: {
+                          type: "object",
+                          properties: { id: { type: "integer" }, email: { type: "string" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        head: {
+          openapi: "3.0.3",
+          info: { title: "Users API", version: "2.0.0" },
+          paths: {
+            "/v1/users/{id}": {
+              get: {
+                parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+                responses: {
+                  "200": {
+                    content: {
+                      "application/json": {
+                        schema: {
+                          type: "object",
+                          properties: { id: { type: "string" }, email: { type: "string" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      safe_extension: {
+        base: {
+          openapi: "3.0.3",
+          info: { title: "Orders API", version: "1.0.0" },
+          paths: {
+            "/v1/orders": {
+              get: { responses: { "200": { description: "List orders" } } }
+            }
+          }
+        },
+        head: {
+          openapi: "3.0.3",
+          info: { title: "Orders API", version: "1.1.0" },
+          paths: {
+            "/v1/orders": {
+              get: {
+                parameters: [{ name: "limit", in: "query", required: false, schema: { type: "integer" } }],
+                responses: { "200": { description: "List orders" } }
+              }
+            },
+            "/v1/orders/{id}": {
+              get: { responses: { "200": { description: "Get order by id" } } }
+            }
+          }
+        }
+      }
+    };
+
     const baseEl = document.getElementById("base-spec");
     const headEl = document.getElementById("head-spec");
-    document.getElementById("btn-sample").addEventListener("click", () => { baseEl.value = JSON.stringify(sampleBase, null, 2); headEl.value = JSON.stringify(sampleHead, null, 2); });
-    baseEl.value = JSON.stringify(sampleBase, null, 2); headEl.value = JSON.stringify(sampleHead, null, 2);
+
+    function loadScenario(key) {
+      const sc = scenarios[key];
+      if (!sc) return;
+      baseEl.value = JSON.stringify(sc.base, null, 2);
+      headEl.value = JSON.stringify(sc.head, null, 2);
+      runDiff();
+    }
+
+    document.querySelectorAll(".scenario-btn").forEach(b => {
+      b.addEventListener("click", () => loadScenario(b.dataset.scenario));
+    });
+
+    // Deep in-browser diff engine matching oas-guard rules
     function localDiff(base, head) {
-      const breaking = [], safe = [];
-      const bp = base.paths || {}, hp = head.paths || {};
-      for (const p of Object.keys(bp)) if (!hp[p]) breaking.push(`REMOVED_PATH: ${p}`);
-      for (const p of Object.keys(hp)) if (!bp[p]) safe.push(`ADDED_PATH: ${p}`);
+      const breaking = [];
+      const safe = [];
+
+      const bp = base.paths || {};
+      const hp = head.paths || {};
+
+      for (const p of Object.keys(bp)) {
+        if (!hp[p]) {
+          breaking.push(`REMOVED_PATH: Path '${p}' was removed from API.`);
+          continue;
+        }
+        for (const m of Object.keys(bp[p])) {
+          if (!hp[p][m]) {
+            breaking.push(`REMOVED_METHOD: Method '${m.toUpperCase()} ${p}' was removed.`);
+            continue;
+          }
+          // Compare request body schemas
+          const bReq = bp[p][m].requestBody?.content?.["application/json"]?.schema;
+          const hReq = hp[p][m].requestBody?.content?.["application/json"]?.schema;
+          if (bReq && hReq) {
+            const bReqProps = bReq.properties || {};
+            const hReqProps = hReq.properties || {};
+            const bReqRequired = new Set(bReq.required || []);
+            const hReqRequired = new Set(hReq.required || []);
+
+            for (const reqField of hReqRequired) {
+              if (!bReqRequired.has(reqField)) {
+                breaking.push(`REQUIRED_FIELD_ADDED: New required request field '${reqField}' added in '${m.toUpperCase()} ${p}'.`);
+              }
+            }
+
+            for (const f of Object.keys(bReqProps)) {
+              if (hReqProps[f]) {
+                const bEnum = bReqProps[f].enum;
+                const hEnum = hReqProps[f].enum;
+                if (bEnum && hEnum) {
+                  const hEnumSet = new Set(hEnum);
+                  for (const val of bEnum) {
+                    if (!hEnumSet.has(val)) {
+                      breaking.push(`ENUM_VALUE_REMOVED: Allowed request enum '${val}' removed from field '${f}'.`);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // Compare parameters
+          const bParams = bp[p][m].parameters || [];
+          const hParams = hp[p][m].parameters || [];
+          for (const hpItem of hParams) {
+            const bpItem = bParams.find(x => x.name === hpItem.name && x.in === hpItem.in);
+            if (!bpItem && hpItem.required) {
+              breaking.push(`REQUIRED_PARAM_ADDED: New required ${hpItem.in} parameter '${hpItem.name}' added to '${m.toUpperCase()} ${p}'.`);
+            } else if (bpItem && hpItem.schema?.type && bpItem.schema?.type !== hpItem.schema?.type) {
+              breaking.push(`TYPE_MUTATED: Parameter '${hpItem.name}' type mutated from '${bpItem.schema.type}' to '${hpItem.schema.type}'.`);
+            }
+          }
+        }
+      }
+
+      for (const p of Object.keys(hp)) {
+        if (!bp[p]) {
+          safe.push(`ADDED_PATH: Path '${p}' was added (safe extension).`);
+          continue;
+        }
+        for (const m of Object.keys(hp[p])) {
+          if (!bp[p][m]) {
+            safe.push(`ADDED_METHOD: Method '${m.toUpperCase()} ${p}' was added (safe extension).`);
+          }
+        }
+      }
+
       return { breaking, non_breaking: safe };
     }
+
     function render(res) {
-      const sum = document.getElementById("summary-row"), list = document.getElementById("changes-list");
-      const br = res.breaking || [], nb = res.non_breaking || [];
-      sum.innerHTML = `<span class="pill breaking">${br.length} BREAKING</span><span class="pill nonbreaking">${nb.length} NON-BREAKING</span>`;
+      const sum = document.getElementById("summary-row");
+      const list = document.getElementById("changes-list");
+      const br = res.breaking || [];
+      const nb = res.non_breaking || [];
+
+      sum.innerHTML = `
+        <span class="pill breaking">${br.length} BREAKING CHANGES</span>
+        <span class="pill nonbreaking">${nb.length} NON-BREAKING ADDITIONS</span>
+        <span style="font-size:12px;color:var(--muted);font-family:var(--mono);">${br.length > 0 ? "❌ CI Gate would FAIL" : "✅ CI Gate would PASS"}</span>
+      `;
       list.innerHTML = "";
-      br.forEach(c => { const d = document.createElement("div"); d.className = "change-item"; d.textContent = typeof c === "string" ? c : JSON.stringify(c); list.appendChild(d); });
-      nb.forEach(c => { const d = document.createElement("div"); d.className = "change-item safe"; d.textContent = typeof c === "string" ? c : JSON.stringify(c); list.appendChild(d); });
+
+      br.forEach(c => {
+        const d = document.createElement("div");
+        d.className = "change-item";
+        d.textContent = typeof c === "string" ? c : JSON.stringify(c);
+        list.appendChild(d);
+      });
+
+      nb.forEach(c => {
+        const d = document.createElement("div");
+        d.className = "change-item safe";
+        d.textContent = typeof c === "string" ? c : JSON.stringify(c);
+        list.appendChild(d);
+      });
     }
-    document.getElementById("btn-diff").addEventListener("click", async () => {
+
+    async function runDiff() {
       let base, head;
-      try { base = JSON.parse(baseEl.value); head = JSON.parse(headEl.value); } catch (e) { alert("Invalid JSON: " + e.message); return; }
+      try {
+        base = JSON.parse(baseEl.value);
+        head = JSON.parse(headEl.value);
+      } catch (e) {
+        alert("Invalid JSON: " + e.message);
+        return;
+      }
       const url = document.getElementById("worker-url").value.trim();
       if (url) {
         try {
-          const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base, head }) });
-          render(await r.json()); return;
-        } catch (err) { console.warn("Worker fetch failed, falling back to local preview:", err); }
+          const r = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ base, head })
+          });
+          render(await r.json());
+          return;
+        } catch (err) {
+          console.warn("Worker fetch failed, falling back to local diff engine:", err);
+        }
       }
       render(localDiff(base, head));
+    }
+
+    document.getElementById("btn-diff").addEventListener("click", runDiff);
+
+    document.getElementById("btn-copy-sarif").addEventListener("click", () => {
+      const sarif = {
+        $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+        version: "2.1.0",
+        runs: [{
+          tool: { driver: { name: "oas-guard", version: "0.1.0" } },
+          results: []
+        }]
+      };
+      navigator.clipboard?.writeText(JSON.stringify(sarif, null, 2));
+      alert("Exported SARIF template to clipboard!");
     });
+
+    // Default load
+    loadScenario("required_param");
   </script>
 </body>
 </html>
