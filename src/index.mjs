@@ -48,13 +48,16 @@ function derefObject(node, root, seen = new Set()) {
   return { ...resolvedTarget, ...siblings };
 }
 
-function canonicalDeepValue(val) {
+function canonicalDeepValue(val, depth = 0) {
+  if (depth > 64) {
+    return '"[MaxDepth]"';
+  }
   if (Array.isArray(val)) {
-    return `[${val.map(canonicalDeepValue).join(',')}]`;
+    return `[${val.map((item) => canonicalDeepValue(item, depth + 1)).join(',')}]`;
   }
   if (isPlainObject(val)) {
     const keys = Object.keys(val).sort();
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalDeepValue(val[k])}`).join(',')}}`;
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalDeepValue(val[k], depth + 1)}`).join(',')}}`;
   }
   return JSON.stringify(val);
 }
@@ -64,9 +67,16 @@ function intersectEnums(enumA, enumB) {
   return enumA.filter((item) => bKeys.has(canonicalDeepValue(item)));
 }
 
-function normalizeSchema(rawSchema, root, seen = new Set()) {
-  if (!isPlainObject(rawSchema)) {
+function normalizeSchema(rawSchema, root, seen = new Set(), depth = 0) {
+  if (!isPlainObject(rawSchema) || depth > 64) {
     return rawSchema;
+  }
+  if (typeof rawSchema.$ref === 'string' && seen.has(rawSchema.$ref)) {
+    return { ...rawSchema, $circularRef: rawSchema.$ref };
+  }
+  const nextSeen = new Set(seen);
+  if (typeof rawSchema.$ref === 'string') {
+    nextSeen.add(rawSchema.$ref);
   }
   const schema = derefObject(rawSchema, root, seen);
   if (!isPlainObject(schema) || !Array.isArray(schema.allOf)) {
@@ -81,7 +91,7 @@ function normalizeSchema(rawSchema, root, seen = new Set()) {
   let mergedEnum = Array.isArray(merged.enum) ? [...merged.enum] : null;
 
   for (const part of schema.allOf) {
-    const resolvedPart = normalizeSchema(part, root, seen);
+    const resolvedPart = normalizeSchema(part, root, nextSeen, depth + 1);
     if (!isPlainObject(resolvedPart)) continue;
 
     if (merged.type === undefined && resolvedPart.type !== undefined) {
