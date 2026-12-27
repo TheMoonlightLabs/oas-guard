@@ -9,41 +9,66 @@ function decodePointerToken(token) {
   return decodeURIComponent(token).replace(/~1/g, '/').replace(/~0/g, '~');
 }
 
+const REF_CACHE = new WeakMap();
+
+function getRefCache(root) {
+  let cache = REF_CACHE.get(root);
+  if (!cache) {
+    cache = new Map();
+    REF_CACHE.set(root, cache);
+  }
+  return cache;
+}
+
 function resolveJsonPointer(root, ref) {
   if (typeof ref !== 'string' || !ref.startsWith('#/')) {
     return undefined;
   }
-  const parts = ref.slice(2).split('/').map(decodePointerToken);
+  const cache = isPlainObject(root) ? getRefCache(root) : null;
+  if (cache && cache.has(ref)) {
+    return cache.get(ref);
+  }
+  const parts = ref.slice(2).split('/');
   let current = root;
-  for (const part of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const raw = parts[i];
+    const part = raw.indexOf('%') !== -1 || raw.indexOf('~') !== -1 ? decodePointerToken(raw) : raw;
     if (!isPlainObject(current) && !Array.isArray(current)) {
+      if (cache) cache.set(ref, undefined);
       return undefined;
     }
     if (!(part in current)) {
+      if (cache) cache.set(ref, undefined);
       return undefined;
     }
     current = current[part];
   }
+  if (cache) cache.set(ref, current);
   return current;
 }
 
-function derefObject(node, root, seen = new Set()) {
+function derefObject(node, root, seen = null) {
   if (!isPlainObject(node)) {
     return node;
   }
-  if (typeof node.$ref !== 'string' || !node.$ref.startsWith('#/')) {
+  const ref = node.$ref;
+  if (typeof ref !== 'string' || !ref.startsWith('#/')) {
     return node;
   }
-  if (seen.has(node.$ref)) {
-    return { ...node, $circularRef: node.$ref };
+  if (seen && seen.has(ref)) {
+    return { ...node, $circularRef: ref };
   }
-  const target = resolveJsonPointer(root, node.$ref);
+  const target = resolveJsonPointer(root, ref);
   if (!isPlainObject(target)) {
     return node;
   }
-  const nextSeen = new Set(seen);
-  nextSeen.add(node.$ref);
+  const nextSeen = seen ? new Set(seen) : new Set();
+  nextSeen.add(ref);
   const resolvedTarget = derefObject(target, root, nextSeen);
+  const keys = Object.keys(node);
+  if (keys.length === 1) {
+    return resolvedTarget;
+  }
   const { $ref: _ignored, ...siblings } = node;
   return { ...resolvedTarget, ...siblings };
 }
@@ -67,21 +92,22 @@ function intersectEnums(enumA, enumB) {
   return enumA.filter((item) => bKeys.has(canonicalDeepValue(item)));
 }
 
-function normalizeSchema(rawSchema, root, seen = new Set(), depth = 0, budget = { count: 0, limit: 2000 }) {
+function normalizeSchema(rawSchema, root, seen = null, depth = 0, budget = { count: 0, limit: 2000 }) {
   if (!isPlainObject(rawSchema) || depth > 64 || budget.count >= budget.limit) {
     return rawSchema;
   }
   budget.count += 1;
-  if (typeof rawSchema.$ref === 'string' && seen.has(rawSchema.$ref)) {
-    return { ...rawSchema, $circularRef: rawSchema.$ref };
-  }
-  const nextSeen = new Set(seen);
-  if (typeof rawSchema.$ref === 'string') {
-    nextSeen.add(rawSchema.$ref);
+  const ref = rawSchema.$ref;
+  if (typeof ref === 'string' && seen && seen.has(ref)) {
+    return { ...rawSchema, $circularRef: ref };
   }
   const schema = derefObject(rawSchema, root, seen);
   if (!isPlainObject(schema) || !Array.isArray(schema.allOf)) {
     return schema;
+  }
+  const nextSeen = seen ? new Set(seen) : new Set();
+  if (typeof ref === 'string') {
+    nextSeen.add(ref);
   }
 
   const merged = { ...schema };
