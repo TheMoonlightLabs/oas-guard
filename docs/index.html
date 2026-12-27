@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>oas-guard — OpenAPI Breaking-Change Guard</title>
+  <style>
+    :root { --bg: #0b1020; --card: #121a2f; --border: #233052; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --danger: #fb7185; --ok: #34d399; --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, sans-serif; line-height: 1.5; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .tag { font-family: var(--mono); font-size: 12px; color: var(--accent); background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); padding: 4px 10px; border-radius: 999px; }
+    .subtitle { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; }
+    .toolbar input { flex: 1; min-width: 240px; background: #090e1a; border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; font-family: var(--mono); font-size: 13px; }
+    button { cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; background: #1a2542; color: var(--text); }
+    button.primary { background: var(--accent); color: #061224; border-color: var(--accent); }
+    .editors { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .editor-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .editor-card h2 { margin: 0 0 8px; font-size: 13px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; }
+    textarea { width: 100%; height: 260px; background: #090e1a; color: #cbd5e1; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: var(--mono); font-size: 12px; resize: vertical; }
+    .results { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .summary-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .pill { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 6px; }
+    .pill.breaking { background: rgba(251,113,133,0.15); color: var(--danger); border: 1px solid rgba(251,113,133,0.35); }
+    .pill.nonbreaking { background: rgba(52,211,153,0.15); color: var(--ok); border: 1px solid rgba(52,211,153,0.35); }
+    .change-item { border-left: 3px solid var(--danger); background: #090e1a; padding: 10px 14px; border-radius: 6px; margin-bottom: 8px; font-family: var(--mono); font-size: 13px; }
+    .change-item.safe { border-left-color: var(--ok); }
+    @media (max-width: 820px) { .editors { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>oas-guard <span class="tag">OpenAPI 3.x Diff</span></h1>
+        <p class="subtitle">Catch breaking API &amp; JSON-Schema changes before they hit production. Built by OSS API &amp; UI Guild.</p>
+      </div>
+      <button id="btn-sample">Load Sample Breaking Diff</button>
+    </header>
+    <div class="toolbar">
+      <label for="worker-url" style="font-size:12px;color:var(--muted);font-family:var(--mono);">WORKER_URL</label>
+      <input id="worker-url" type="url" placeholder="https://oas-guard.<worker>.workers.dev/diff (or leave blank for local preview)" />
+      <button class="primary" id="btn-diff">Run Breaking-Change Check</button>
+    </div>
+    <div class="editors">
+      <div class="editor-card"><h2>Base Spec (v1.0)</h2><textarea id="base-spec"></textarea></div>
+      <div class="editor-card"><h2>Head Spec (v2.0)</h2><textarea id="head-spec"></textarea></div>
+    </div>
+    <section class="results" id="results">
+      <div class="summary-row" id="summary-row"><span class="pill nonbreaking">Ready — paste two OpenAPI JSON specs or click "Load Sample Breaking Diff"</span></div>
+      <div id="changes-list"></div>
+    </section>
+  </div>
+  <script>
+    const sampleBase = { openapi: "3.0.3", info: { title: "Payments API", version: "1.0.0" }, paths: { "/v1/charges": { post: { requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["amount"], properties: { amount: { type: "integer" }, currency: { type: "string" } } } } } }, responses: { "200": { description: "OK" } } } }, "/v1/refunds": { get: { responses: { "200": { description: "OK" } } } } } };
+    const sampleHead = { openapi: "3.0.3", info: { title: "Payments API", version: "2.0.0" }, paths: { "/v1/charges": { post: { requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["amount", "idempotency_key"], properties: { amount: { type: "string" }, currency: { type: "string" }, idempotency_key: { type: "string" } } } } } }, responses: { "200": { description: "OK" } } } } } };
+    const baseEl = document.getElementById("base-spec");
+    const headEl = document.getElementById("head-spec");
+    document.getElementById("btn-sample").addEventListener("click", () => { baseEl.value = JSON.stringify(sampleBase, null, 2); headEl.value = JSON.stringify(sampleHead, null, 2); });
+    baseEl.value = JSON.stringify(sampleBase, null, 2); headEl.value = JSON.stringify(sampleHead, null, 2);
+    function localDiff(base, head) {
+      const breaking = [], safe = [];
+      const bp = base.paths || {}, hp = head.paths || {};
+      for (const p of Object.keys(bp)) if (!hp[p]) breaking.push(`REMOVED_PATH: ${p}`);
+      for (const p of Object.keys(hp)) if (!bp[p]) safe.push(`ADDED_PATH: ${p}`);
+      return { breaking, non_breaking: safe };
+    }
+    function render(res) {
+      const sum = document.getElementById("summary-row"), list = document.getElementById("changes-list");
+      const br = res.breaking || [], nb = res.non_breaking || [];
+      sum.innerHTML = `<span class="pill breaking">${br.length} BREAKING</span><span class="pill nonbreaking">${nb.length} NON-BREAKING</span>`;
+      list.innerHTML = "";
+      br.forEach(c => { const d = document.createElement("div"); d.className = "change-item"; d.textContent = typeof c === "string" ? c : JSON.stringify(c); list.appendChild(d); });
+      nb.forEach(c => { const d = document.createElement("div"); d.className = "change-item safe"; d.textContent = typeof c === "string" ? c : JSON.stringify(c); list.appendChild(d); });
+    }
+    document.getElementById("btn-diff").addEventListener("click", async () => {
+      let base, head;
+      try { base = JSON.parse(baseEl.value); head = JSON.parse(headEl.value); } catch (e) { alert("Invalid JSON: " + e.message); return; }
+      const url = document.getElementById("worker-url").value.trim();
+      if (url) {
+        try {
+          const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base, head }) });
+          render(await r.json()); return;
+        } catch (err) { console.warn("Worker fetch failed, falling back to local preview:", err); }
+      }
+      render(localDiff(base, head));
+    });
+  </script>
+</body>
+</html>
