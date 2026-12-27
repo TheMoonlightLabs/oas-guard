@@ -19,12 +19,22 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "homepage": "https://themoonlightlabs.github.io/oas-guard/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TheMoonlightLabs/oas-guard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TheMoonlightLabs/oas-guard/issues"
+  },
   "keywords": [
     "openapi",
+    "mcp",
     "json-schema",
     "breaking-changes",
     "api-diff",
     "sarif",
+    "ci",
     "cloudflare-worker"
   ],
   "license": "MIT"
