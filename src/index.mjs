@@ -67,10 +67,11 @@ function intersectEnums(enumA, enumB) {
   return enumA.filter((item) => bKeys.has(canonicalDeepValue(item)));
 }
 
-function normalizeSchema(rawSchema, root, seen = new Set(), depth = 0) {
-  if (!isPlainObject(rawSchema) || depth > 64) {
+function normalizeSchema(rawSchema, root, seen = new Set(), depth = 0, budget = { count: 0, limit: 2000 }) {
+  if (!isPlainObject(rawSchema) || depth > 64 || budget.count >= budget.limit) {
     return rawSchema;
   }
+  budget.count += 1;
   if (typeof rawSchema.$ref === 'string' && seen.has(rawSchema.$ref)) {
     return { ...rawSchema, $circularRef: rawSchema.$ref };
   }
@@ -91,7 +92,8 @@ function normalizeSchema(rawSchema, root, seen = new Set(), depth = 0) {
   let mergedEnum = Array.isArray(merged.enum) ? [...merged.enum] : null;
 
   for (const part of schema.allOf) {
-    const resolvedPart = normalizeSchema(part, root, nextSeen, depth + 1);
+    if (budget.count >= budget.limit) break;
+    const resolvedPart = normalizeSchema(part, root, nextSeen, depth + 1, budget);
     if (!isPlainObject(resolvedPart)) continue;
 
     if (merged.type === undefined && resolvedPart.type !== undefined) {
