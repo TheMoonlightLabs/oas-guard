@@ -6,7 +6,13 @@ function isPlainObject(value) {
 }
 
 function decodePointerToken(token) {
-  return decodeURIComponent(token).replace(/~1/g, '/').replace(/~0/g, '~');
+  let decoded = token;
+  try {
+    decoded = decodeURIComponent(token);
+  } catch {
+    // Malformed percent-encoding in $ref pointer; fall back to raw token
+  }
+  return decoded.replace(/~1/g, '/').replace(/~0/g, '~');
 }
 
 function resolveJsonPointer(root, ref) {
